@@ -133,24 +133,15 @@ async def notifications(socket: WebSocket, company_id: int):
         ","
     )
     origin = socket.headers.get("origin")
-    if origin is not None and origin not in [
-        value.strip() for value in allowed_origins
-    ]:
+    if origin not in [value.strip() for value in allowed_origins]:
         await socket.close(code=1008)
         return
 
-    authorization = socket.headers.get("authorization")
     token = socket.cookies.get("access_token")
-    if authorization:
-        headers = {"Authorization": authorization}
-    elif token:
-        if origin is None:
-            await socket.close(code=1008)
-            return
-        headers = {"Cookie": f"access_token={token}"}
-    else:
+    if not token:
         await socket.close(code=1008)
         return
+    headers = {"Cookie": f"access_token={token}"}
 
     try:
         user_id = await identify(socket.app.state.api, headers, company_id)
