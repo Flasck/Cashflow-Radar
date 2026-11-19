@@ -11,6 +11,7 @@ from app.api.dependencies import (
 )
 from app.db.connection import get_db
 from app.errors import PayloadTooLargeError
+from app.events import publish_event
 from app.importing import MAX_FILE_SIZE, commit_import, preview_import
 from app.models.membership import Membership
 from app.schemas.imports import (
@@ -18,6 +19,7 @@ from app.schemas.imports import (
     CommitResponse,
     PreviewResponse,
 )
+from contracts.events import OperationEvent
 
 router = APIRouter(prefix="/companies/{company_id}/imports", tags=["imports"])
 
@@ -55,11 +57,20 @@ async def commit_file_import(
     session: Annotated[AsyncSession, Depends(get_db)],
     _csrf: Annotated[None, Depends(require_csrf)],
 ) -> CommitResponse:
-    return await commit_import(
+    result = await commit_import(
         session=session,
         company_id=company_id,
         request=payload,
     )
+    await publish_event(
+        OperationEvent(
+            type="import.completed",
+            company_id=company_id,
+            actor_id=_membership.user_id,
+            imported_count=result.imported_count,
+        )
+    )
+    return result
 
 
 @router.get("/template")

@@ -15,6 +15,7 @@ from app.errors import (
     unhandled_exception_handler,
     validation_error_handler,
 )
+from app.events import close_events
 from app.forecasting import close_forecast_channel
 
 MAX_BODY_BYTES = 5 * 1024 * 1024
@@ -80,6 +81,7 @@ class RequestSizeLimitMiddleware:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     yield
     await close_forecast_channel()
+    await close_events()
     engine = get_engine()
     await engine.dispose()
 
