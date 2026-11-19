@@ -16,6 +16,7 @@ _lock = asyncio.Lock()
 async def publish_event(event: OperationEvent) -> None:
     global _connection, _channel
 
+    # RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD}@rabbitmq:5672/
     url = get_settings().rabbitmq_url
     if not url:
         return
@@ -48,7 +49,6 @@ async def publish_event(event: OperationEvent) -> None:
             event.company_id,
         )
     except (AMQPException, OSError, TimeoutError):
-        # The database commit has already succeeded; do not ask the user to repeat it.
         logger.warning("Event not published: id=%s type=%s", event.id, event.type)
 
 

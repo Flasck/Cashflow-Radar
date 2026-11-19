@@ -65,7 +65,6 @@ async def deliver(app: FastAPI, event: OperationEvent) -> None:
         if client.company_id != event.company_id or client.user_id == event.actor_id:
             continue
         try:
-            # Recheck current membership, token expiry and session revocation before delivery.
             await identify(app.state.api, client.headers, client.company_id)
         except httpx.HTTPStatusError as error:
             await disconnect(
