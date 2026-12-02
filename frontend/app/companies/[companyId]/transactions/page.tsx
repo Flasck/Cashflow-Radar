@@ -64,14 +64,12 @@ export default async function TransactionsPage({
       ? sParams.date_to
       : `${currentYear}-${currentMonth}-${String(lastDayOfMonth).padStart(2, '0')}`
 
-  // Safe bounds check
   if (dateFrom > dateTo) {
     const temp = dateFrom
     dateFrom = dateTo
     dateTo = temp
   }
 
-  // Direction validation
   const direction =
     sParams.direction === 'inflow' || sParams.direction === 'outflow'
       ? sParams.direction
@@ -85,12 +83,10 @@ export default async function TransactionsPage({
       ? sParams.category_id
       : ''
 
-  // Safe pagination
   const rawPage = parseInt(sParams.page || '1', 10)
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
   const pageSize = 50
 
-  // Build query string for transactions API
   const txQuery = new URLSearchParams()
   txQuery.set('date_from', dateFrom)
   txQuery.set('date_to', dateTo)
@@ -168,7 +164,6 @@ export default async function TransactionsPage({
 
   const totalPages = Math.max(1, Math.ceil(txData.total / pageSize))
 
-  // Helper for pagination URLs
   const createPageUrl = (targetPage: number) => {
     const p = new URLSearchParams()
     if (sParams.date_from) p.set('date_from', sParams.date_from)
@@ -185,7 +180,6 @@ export default async function TransactionsPage({
 
   return (
     <main className='app-container'>
-      {/* Page Header */}
       <div className='page-header'>
         <div>
           <h1 className='page-title'>Журнал операций</h1>
@@ -225,7 +219,6 @@ export default async function TransactionsPage({
         </div>
       )}
 
-      {/* Filter Toolbar */}
       <form
         method='GET'
         className='toolbar journal-filters'
@@ -378,7 +371,6 @@ export default async function TransactionsPage({
         </Link>
       </form>
 
-      {/* Totals Ribbon */}
       <div className='totals-ribbon' style={{ marginTop: 'var(--space-4)' }}>
         <div className='totals-item'>
           <span className='totals-label'>Поступления за период</span>
@@ -416,7 +408,6 @@ export default async function TransactionsPage({
         <span>{txData.total} за выбранный период</span>
       </div>
 
-      {/* Ledger Table */}
       {txData.items.length === 0 ? (
         <div
           style={{
@@ -558,7 +549,6 @@ export default async function TransactionsPage({
         </div>
       )}
 
-      {/* Pagination Footer */}
       {txData.total > 0 && (
         <div
           style={{

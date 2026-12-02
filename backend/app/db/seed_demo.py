@@ -1,12 +1,11 @@
-"""Idempotent local demo setup, run by Compose after migrations."""
-
 import asyncio
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.crud.companies import create_company_with_owner
 from app.dates import get_current_moscow_date
 from app.db.connection import get_engine, get_sessionmaker
 from app.models import Category, Company, Membership, Transaction, User
@@ -16,9 +15,29 @@ OWNER_EMAIL = "owner.demo@example.com"
 TREASURER_EMAIL = "treasurer.demo@example.com"
 DEMO_PASSWORD = "DemoRadar2026!"
 COMPANY_NAME = "Демо ЛР4 · CashFlow Radar"
+RESERVE_COMPANY_NAME = "Демо · Резерв"
 
 
-async def seed_demo(session: AsyncSession) -> tuple[int, bool]:
+async def find_owned_company(
+    session: AsyncSession, user_id: int, name: str
+) -> Company | None:
+    return await session.scalar(
+        select(Company)
+        .join(Membership)
+        .where(
+            Company.name == name,
+            Membership.user_id == user_id,
+            Membership.role == "owner",
+        )
+        .order_by(Company.id)
+        .limit(1)
+    )
+
+
+async def seed_demo(session: AsyncSession) -> tuple[int, int]:
+    await session.execute(
+        select(func.pg_advisory_xact_lock(func.hashtext("cashflow-radar/seed-demo")))
+    )
     users = (
         await session.scalars(
             select(User).where(User.email.in_([OWNER_EMAIL, TREASURER_EMAIL]))
@@ -32,18 +51,10 @@ async def seed_demo(session: AsyncSession) -> tuple[int, bool]:
             )
         owner = by_email[OWNER_EMAIL]
         treasurer = by_email[TREASURER_EMAIL]
-        company = await session.scalar(
-            select(Company)
-            .join(Membership)
-            .where(
-                Company.name == COMPANY_NAME,
-                Membership.user_id == owner.id,
-                Membership.role == "owner",
-            )
-        )
+        company = await find_owned_company(session, owner.id, COMPANY_NAME)
         membership = (
             await session.get(Membership, (treasurer.id, company.id))
-            if company is not None
+            if company
             else None
         )
         if (
@@ -57,11 +68,62 @@ async def seed_demo(session: AsyncSession) -> tuple[int, bool]:
             )
         ):
             raise ValueError(
-                "Demo accounts/company were changed or emails are occupied; "
-                "nothing reset. Restore access manually or use other accounts."
+                "Demo accounts or company were changed. No demo data was written."
             )
-        return company.id, False
+    else:
+        owner, company = await create_shared_demo(session)
 
+    today = get_current_moscow_date()
+    operation_dates = await session.execute(
+        select(
+            func.min(Transaction.operation_date), func.max(Transaction.operation_date)
+        ).where(
+            Transaction.company_id == company.id, Transaction.operation_date <= today
+        )
+    )
+    first_operation, last_operation = operation_dates.one()
+    if first_operation is None or first_operation > today - timedelta(days=29):
+        session.add(
+            Transaction(
+                company_id=company.id,
+                operation_date=today - timedelta(days=35),
+                amount=Decimal("32000.00"),
+                direction="inflow",
+                purpose="Демо: аванс за поставку",
+            )
+        )
+    if last_operation is None or last_operation < max(
+        today.replace(day=1), today - timedelta(days=6)
+    ):
+        session.add(
+            Transaction(
+                company_id=company.id,
+                operation_date=today,
+                amount=Decimal("45000.00"),
+                direction="inflow",
+                purpose="Демо: оплата от клиента",
+            )
+        )
+
+    reserve = await find_owned_company(session, owner.id, RESERVE_COMPANY_NAME)
+    if reserve is None:
+        reserve, _ = await create_company_with_owner(
+            session, RESERVE_COMPANY_NAME, None, owner.id
+        )
+        session.add(
+            Transaction(
+                company_id=reserve.id,
+                operation_date=today,
+                amount=Decimal("50000.00"),
+                direction="inflow",
+                purpose="Демо: пополнение резерва",
+            )
+        )
+
+    return company.id, reserve.id
+
+
+async def create_shared_demo(session: AsyncSession) -> tuple[User, Company]:
     owner = User(
         full_name="Демо · Владелец",
         email=OWNER_EMAIL,
@@ -74,14 +136,11 @@ async def seed_demo(session: AsyncSession) -> tuple[int, bool]:
         password_hash=hash_password(DEMO_PASSWORD),
         email_verified=True,
     )
-    company = Company(name=COMPANY_NAME)
-    session.add_all([owner, treasurer, company])
+    session.add_all([owner, treasurer])
     await session.flush()
-    session.add_all(
-        [
-            Membership(user_id=owner.id, company_id=company.id, role="owner"),
-            Membership(user_id=treasurer.id, company_id=company.id, role="treasurer"),
-        ]
+    company, _ = await create_company_with_owner(session, COMPANY_NAME, None, owner.id)
+    session.add(
+        Membership(user_id=treasurer.id, company_id=company.id, role="treasurer")
     )
     sales = Category(company_id=company.id, name="Демо · Оплата клиентов")
     expenses = Category(company_id=company.id, name="Демо · Расходы")
@@ -106,19 +165,18 @@ async def seed_demo(session: AsyncSession) -> tuple[int, bool]:
                 purpose=purpose,
             )
         )
-    await session.flush()
-    return company.id, True
+    return owner, company
 
 
 async def main() -> None:
     try:
         async with get_sessionmaker()() as session, session.begin():
-            company_id, created = await seed_demo(session)
+            company_id, reserve_id = await seed_demo(session)
         print(
-            f"Demo {'created' if created else 'already exists, unchanged'}. Company ID: {company_id}"
+            f"Shared demo journal: http://localhost:3000/companies/{company_id}/transactions"
         )
+        print(f"Owner-only demo company: http://localhost:3000/companies/{reserve_id}")
         print(f"Owner: {OWNER_EMAIL}; treasurer: {TREASURER_EMAIL}")
-        print("Local demo only. Password: see README.md")
     finally:
         await get_engine().dispose()
 

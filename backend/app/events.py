@@ -16,7 +16,6 @@ _lock = asyncio.Lock()
 async def publish_event(event: OperationEvent) -> None:
     global _connection, _channel
 
-    # RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD}@rabbitmq:5672/
     url = get_settings().rabbitmq_url
     if not url:
         return

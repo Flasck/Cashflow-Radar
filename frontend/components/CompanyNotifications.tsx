@@ -41,7 +41,6 @@ export default function CompanyNotifications({ companyId }: { companyId: number 
 
     async function connect() {
       try {
-        // Refresh an expired session through the existing HTTP client before the handshake.
         await clientFetch(`/api/companies/${companyId}`)
         if (disposed) return
         const url = new URL(`/ws/companies/${companyId}`, window.location.origin)

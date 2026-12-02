@@ -38,7 +38,6 @@ export default function NewTransactionForm({
     const val = e.target.value
     setRawAmount(val)
 
-    // Dynamic sync of sign with direction
     if (val.startsWith('+')) {
       setDirection('inflow')
     } else if (val.startsWith('-') || val.startsWith('−')) {
@@ -48,7 +47,6 @@ export default function NewTransactionForm({
 
   const handleDirectionToggle = (newDir: TransactionDirection) => {
     setDirection(newDir)
-    // If rawAmount already has a sign prefix, replace it
     if (
       rawAmount.startsWith('+') ||
       rawAmount.startsWith('-') ||
@@ -129,7 +127,6 @@ export default function NewTransactionForm({
       )}
 
       <form onSubmit={handleSubmit} aria-busy={loading}>
-        {/* Date */}
         <div className='form-group'>
           <label className='form-label' htmlFor='txDate'>
             Дата операции *
@@ -146,7 +143,6 @@ export default function NewTransactionForm({
           />
         </div>
 
-        {/* Direction Toggle & Amount */}
         <div className='form-group'>
           <label className='form-label' htmlFor='txAmount'>
             Сумма и направление *
@@ -199,7 +195,6 @@ export default function NewTransactionForm({
           </span>
         </div>
 
-        {/* Category (Optional) */}
         <div className='form-group'>
           <label className='form-label' htmlFor='txCategory'>
             Категория (необязательно)
@@ -220,7 +215,6 @@ export default function NewTransactionForm({
           </Select>
         </div>
 
-        {/* Purpose (Optional) */}
         <div className='form-group'>
           <label className='form-label' htmlFor='txPurpose'>
             Назначение платежа / контрагент (необязательно)
@@ -237,7 +231,6 @@ export default function NewTransactionForm({
           />
         </div>
 
-        {/* Action buttons */}
         <div
           style={{
             display: 'flex',

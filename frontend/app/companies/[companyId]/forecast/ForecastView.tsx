@@ -44,13 +44,11 @@ export default function ForecastView({
     setLoading(true)
 
     try {
-      // 1. Calculate past 45 days range for history using strict UTC arithmetic
       const [year, month, day] = cutoffDate.split('-').map(Number)
       const cutoffUtc = new Date(Date.UTC(year, month - 1, day))
       cutoffUtc.setUTCDate(cutoffUtc.getUTCDate() - 45)
       const fromDateStr = cutoffUtc.toISOString().slice(0, 10)
 
-      // Both forecast and analytics must succeed; do not catch analytics silently
       const [forecastRes, dailyRes] = await Promise.all([
         clientPost<ForecastResponse>(`/api/companies/${company.id}/forecast`, {
           history_end: cutoffDate,
@@ -109,12 +107,11 @@ export default function ForecastView({
         <div>
           <h1 className='page-title'>Прогноз денежных потоков</h1>
           <p className='page-subtitle'>
-            Обучаемая модель градиентного бустинга на дневных потоках NetCF
+            Прогноз по среднему чистому денежному потоку за последние 7 дней
           </p>
         </div>
       </div>
 
-      {/* Configuration Form */}
       <form
         onSubmit={handleBuildForecast}
         aria-busy={loading}
@@ -259,7 +256,6 @@ export default function ForecastView({
         </div>
       )}
 
-      {/* Warnings from server */}
       {forecastResult &&
         forecastResult.warnings &&
         forecastResult.warnings.length > 0 && (
@@ -276,10 +272,8 @@ export default function ForecastView({
           </div>
         )}
 
-      {/* Forecast Result and Chart */}
       {forecastResult && (
         <div>
-          {/* Metadata bar */}
           <div
             style={{
               display: 'flex',
