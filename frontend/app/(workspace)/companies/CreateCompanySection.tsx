@@ -63,7 +63,7 @@ export default function CreateCompanySection() {
         className='btn btn-primary'
         aria-haspopup='dialog'
       >
-        + Создать компанию
+        Создать компанию
       </button>
       {open && (
         <Modal
@@ -88,7 +88,7 @@ export default function CreateCompanySection() {
           <form onSubmit={handleSubmit} aria-busy={loading}>
             <div className='form-group'>
               <label className='form-label' htmlFor='companyName'>
-                Название компании *
+                Название компании
               </label>
               <Input
                 id='companyName'
@@ -105,7 +105,7 @@ export default function CreateCompanySection() {
 
             <div className='form-group'>
               <label className='form-label' htmlFor='companyIndustry'>
-                Код или наименование отрасли (необязательно)
+                Отрасль (необязательно)
               </label>
               <Input
                 id='companyIndustry'
@@ -117,16 +117,9 @@ export default function CreateCompanySection() {
                 onChange={e => setIndustryCode(e.target.value)}
                 disabled={loading}
               />
-              <span className='form-hint'>Пока не влияет на прогноз</span>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                gap: 'var(--space-3)',
-                marginTop: 'var(--space-3)',
-              }}
-            >
+            <div className='row-actions'>
               <Button
                 type='submit'
                 className='btn btn-primary'

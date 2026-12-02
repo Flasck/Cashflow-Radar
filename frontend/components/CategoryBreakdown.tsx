@@ -39,9 +39,8 @@ export default function CategoryBreakdown({
       <div className='chart-heading'>
         <div>
           <h2 id={titleId}>По категориям</h2>
-          <p>Распределение сумм за весь выбранный период</p>
         </div>
-        <div className='chart-presets' aria-label='Направление распределения'>
+        <div className='section-tabs' role='group' aria-label='Направление распределения'>
           <button
             type='button'
             aria-pressed={direction === 'outflow'}

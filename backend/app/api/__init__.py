@@ -9,6 +9,7 @@ from app.api.forecast import router as forecast_router
 from app.api.health import router as health_router
 from app.api.imports import router as imports_router
 from app.api.invitations import router as invitations_router
+from app.api.notifications import router as notifications_router
 from app.api.transactions import router as transactions_router
 
 api_router = APIRouter(prefix="/api")
@@ -18,6 +19,7 @@ api_router.include_router(auth_router)
 api_router.include_router(account_router)
 api_router.include_router(companies_router)
 api_router.include_router(invitations_router)
+api_router.include_router(notifications_router)
 api_router.include_router(categories_router)
 api_router.include_router(transactions_router)
 api_router.include_router(analytics_router)

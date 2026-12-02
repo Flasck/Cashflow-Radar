@@ -1,12 +1,13 @@
 
 :root {
-  --color-paper: oklch(97% 0.006 55);
-  --color-paper-2: oklch(94.5% 0.007 55);
+  --color-paper: oklch(98.5% 0.003 55);
+  --color-paper-2: oklch(95.5% 0.006 55);
+  --color-surface: white;
   --color-ink: oklch(21% 0.012 38);
   --color-overlay: oklch(21% 0.012 38 / 0.42);
   --color-muted: oklch(47% 0.013 45);
   --color-rule: oklch(87% 0.009 55);
-  --color-field-border: oklch(47% 0.013 45);
+  --color-field-border: oklch(64% 0.013 45);
   --color-accent: oklch(54% 0.165 29);
   --color-accent-ink: oklch(98.8% 0.0045 80);
   --color-focus: oklch(54% 0.17 30);

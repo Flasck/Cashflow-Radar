@@ -412,7 +412,6 @@ async def commit_import(
         )
 
     session.add_all(tx_list)
-    await session.commit()
 
     return CommitResponse(
         imported_count=len(request.rows),

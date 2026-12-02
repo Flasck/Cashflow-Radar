@@ -22,3 +22,14 @@ class OperationEvent(BaseModel):
     amount: str | None = None
     direction: Literal["inflow", "outflow"] | None = None
     imported_count: int | None = None
+    recipient_ids: list[int] | None = None
+
+    def notification_text(self) -> str:
+        if self.type == "transaction.created":
+            operation = "выплата" if self.direction == "outflow" else "поступление"
+            return f"Добавлена операция: {operation} {self.amount} ₽"
+        if self.type == "transaction.updated":
+            return f"Операция №{self.transaction_id} изменена"
+        if self.type == "transaction.deleted":
+            return f"Операция №{self.transaction_id} удалена"
+        return f"Импорт завершён. Добавлено операций: {self.imported_count}"

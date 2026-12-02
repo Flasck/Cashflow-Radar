@@ -97,12 +97,7 @@ export default function NewTransactionForm({
 
   return (
     <div
-      style={{
-        backgroundColor: 'var(--color-paper-2)',
-        padding: 'var(--space-5)',
-        borderRadius: 'var(--radius-surface)',
-        border: '1px solid var(--color-rule)',
-      }}
+      className='form-surface operation-form'
     >
       <div style={{ marginBottom: 'var(--space-4)' }}>
         <h1
@@ -111,9 +106,6 @@ export default function NewTransactionForm({
         >
           Новая операция
         </h1>
-        <p className='page-subtitle'>
-          Внесение фактического поступления или выплаты в журнал
-        </p>
       </div>
 
       {error && (
@@ -129,7 +121,7 @@ export default function NewTransactionForm({
       <form onSubmit={handleSubmit} aria-busy={loading}>
         <div className='form-group'>
           <label className='form-label' htmlFor='txDate'>
-            Дата операции *
+            Дата операции
           </label>
           <Input
             id='txDate'
@@ -143,40 +135,26 @@ export default function NewTransactionForm({
           />
         </div>
 
-        <div className='form-group'>
-          <label className='form-label' htmlFor='txAmount'>
-            Сумма и направление *
-          </label>
-          <div
-            style={{
-              display: 'flex',
-              gap: 'var(--space-2)',
-              marginBottom: 'var(--space-2)',
-            }}
-          >
-            <button
-              type='button'
-              className={`btn ${direction === 'inflow' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1, minHeight: '36px', fontSize: '0.875rem' }}
-              onClick={() => handleDirectionToggle('inflow')}
-              disabled={loading}
-            >
-              + Поступление
-            </button>
-            <button
-              type='button'
-              className={`btn ${direction === 'outflow' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1, minHeight: '36px', fontSize: '0.875rem' }}
-              onClick={() => handleDirectionToggle('outflow')}
-              disabled={loading}
-            >
-              − Выплата
-            </button>
+        <fieldset className='choice-field form-group'>
+          <legend className='form-label'>Тип операции</legend>
+          <div className='row-actions'>
+            <label className='choice-option'>
+              <input type='radio' name='direction' checked={direction === 'inflow'} onChange={() => handleDirectionToggle('inflow')} disabled={loading} />
+              Поступление
+            </label>
+            <label className='choice-option'>
+              <input type='radio' name='direction' checked={direction === 'outflow'} onChange={() => handleDirectionToggle('outflow')} disabled={loading} />
+              Выплата
+            </label>
           </div>
+        </fieldset>
 
+        <div className='form-group'>
+          <label className='form-label' htmlFor='txAmount'>Сумма, ₽</label>
           <Input
             id='txAmount'
             type='text'
+            inputMode='decimal'
             required
             className='form-input'
             placeholder={direction === 'inflow' ? '+15 000,00' : '−15 000,00'}
@@ -189,15 +167,11 @@ export default function NewTransactionForm({
               fontVariantNumeric: 'tabular-nums',
             }}
           />
-          <span className='form-hint'>
-            Разрешены пробелы группировки, точка или запятая. Знак (+/−) в
-            строке автоматически определяет тип.
-          </span>
         </div>
 
         <div className='form-group'>
           <label className='form-label' htmlFor='txCategory'>
-            Категория (необязательно)
+            Категория
           </label>
           <Select
             id='txCategory'
@@ -217,27 +191,21 @@ export default function NewTransactionForm({
 
         <div className='form-group'>
           <label className='form-label' htmlFor='txPurpose'>
-            Назначение платежа / контрагент (необязательно)
+            Назначение
           </label>
           <Input
             id='txPurpose'
             type='text'
             maxLength={500}
             className='form-input'
-            placeholder='например, Оплата аренды склада за ноябрь'
+            placeholder='Например, аренда офиса'
             value={purpose}
             onChange={e => setPurpose(e.target.value)}
             disabled={loading}
           />
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            gap: 'var(--space-3)',
-            marginTop: 'var(--space-5)',
-          }}
-        >
+        <div className='row-actions'>
           <Button
             type='submit'
             className='btn btn-primary'

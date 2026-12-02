@@ -15,12 +15,7 @@ export default async function InvitationsPage() {
     <AppFrame>
       <main className='app-container'>
         <div className='page-header'>
-          <div>
-            <h1 className='page-title'>Приглашения</h1>
-            <p className='page-subtitle'>
-              Доступ к компаниям и история ответов — в одном месте.
-            </p>
-          </div>
+          <h1 className='page-title'>Приглашения</h1>
         </div>
         <InvitationsClient
           received={received}

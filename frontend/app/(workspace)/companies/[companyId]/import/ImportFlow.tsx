@@ -13,7 +13,6 @@ import { clientUpload, clientPost, ApiClientError } from '@/lib/api-client'
 import { formatMoneyRub } from '@/lib/money'
 import Input from '@/components/ui/Input'
 import Button from '@/components/ui/Button'
-import { useToast } from '@/components/ui/ToastProvider'
 
 interface ImportFlowProps {
   companyId: number
@@ -21,7 +20,6 @@ interface ImportFlowProps {
 
 export default function ImportFlow({ companyId }: ImportFlowProps) {
   const router = useRouter()
-  const notify = useToast()
 
   const [step, setStep] = useState<'upload' | 'preview' | 'success'>('upload')
   const [file, setFile] = useState<File | null>(null)
@@ -110,7 +108,6 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
       )
       setCommitResult(res)
       setStep('success')
-      notify('Импорт завершён. Операции добавлены.')
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError(err.message || 'Ошибка сохранения импортированных записей')
@@ -125,20 +122,10 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
   }
 
   return (
-    <div style={{ maxWidth: '960px', margin: '0 auto' }}>
-      <div className='page-header' style={{ marginBottom: 'var(--space-4)' }}>
-        <div>
-          <h1 className='page-title'>Импорт выписки</h1>
-          <p className='page-subtitle'>
-            Загрузка операций из файлов CSV или XLSX по единому шаблону
-          </p>
-        </div>
-        <Link
-          href={`/companies/${companyId}/transactions`}
-          className='btn btn-secondary'
-        >
-          Вернуться в журнал
-        </Link>
+    <div>
+      <div className='page-header'>
+        <h1 className='page-title'>Импорт выписки</h1>
+        {step !== 'success' && <Link href={`/companies/${companyId}/transactions`}>В журнал</Link>}
       </div>
 
       {error && (
@@ -151,181 +138,65 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
         </div>
       )}
 
-      {/* STEP 1: FILE SELECTION */}
       {step === 'upload' && (
-        <div
-          style={{
-            backgroundColor: 'var(--color-paper-2)',
-            padding: 'var(--space-5)',
-            borderRadius: 'var(--radius-surface)',
-            border: '1px solid var(--color-rule)',
-          }}
-        >
-          <div
-            style={{
-              marginBottom: 'var(--space-4)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 'var(--space-3)',
-            }}
-          >
-            <div>
-              <h2 style={{ fontSize: '1.125rem', margin: 0 }}>
-                Шаг 1: Выбор файла
-              </h2>
-              <span
-                style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}
-              >
-                Поддерживаются форматы .csv (UTF-8) и .xlsx (лист transactions,
-                до 5 МБ, до 5000 строк)
-              </span>
-            </div>
-            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-              <a
-                href={`/api/companies/${companyId}/imports/template?format=csv`}
-                download='cashflow_template.csv'
-                className='btn btn-secondary'
-                style={{ fontSize: '0.8125rem', padding: '6px 12px' }}
-              >
-                Скачать шаблон CSV
-              </a>
-              <a
-                href={`/api/companies/${companyId}/imports/template?format=xlsx`}
-                download='cashflow_template.xlsx'
-                className='btn btn-secondary'
-                style={{ fontSize: '0.8125rem', padding: '6px 12px' }}
-              >
-                Скачать шаблон XLSX
-              </a>
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: 'var(--space-4)',
-              border: '1px dashed var(--color-field-border)',
-              borderRadius: 'var(--radius-field)',
-              backgroundColor: 'var(--color-paper)',
-              marginBottom: 'var(--space-4)',
-            }}
-          >
-            <p
-              style={{
-                margin: '0 0 var(--space-2)',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-              }}
-            >
-              Требования к колонкам шаблона:
-            </p>
-            <ul
-              style={{
-                margin: 0,
-                paddingLeft: '20px',
-                fontSize: '0.8125rem',
-                color: 'var(--color-muted)',
-                lineHeight: 1.6,
-              }}
-            >
-              <li>
-                <code>date</code>: дата операции в формате YYYY-MM-DD (или
-                нативная дата Excel без времени).
-              </li>
-              <li>
-                <code>amount</code>: сумма (может быть со знаком: отрицательная
-                сумма автоматически трактуется как выплата).
-              </li>
-              <li>
-                <code>direction</code>: необязательно (<code>inflow</code> или{' '}
-                <code>outflow</code>).
-              </li>
-              <li>
-                <code>category</code>: необязательно (название категории, новые
-                будут созданы автоматически).
-              </li>
-              <li>
-                <code>purpose</code>: необязательно (назначение платежа).
-              </li>
-            </ul>
-          </div>
-
+        <div className='form-surface'>
           <form onSubmit={handleUploadPreview} aria-busy={loading}>
             <div className='form-group'>
               <label className='form-label' htmlFor='importFile'>
-                Файл для загрузки (.csv или .xlsx)
+                Файл выписки
               </label>
               <Input
                 id='importFile'
                 type='file'
                 accept='.csv, .xlsx, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv'
                 onChange={handleFileChange}
-                className='form-input'
-                style={{ padding: '8px' }}
+                aria-describedby='importFileHint'
                 disabled={loading}
               />
-              {file && (
-                <span
-                  className='form-hint'
-                  style={{ marginTop: 'var(--space-1)' }}
-                >
-                  Выбран: {file.name} ({(file.size / 1024).toFixed(1)} КБ)
-                </span>
-              )}
+              <span id='importFileHint' className='form-hint'>CSV или XLSX · до 5 МБ и 5 000 строк</span>
             </div>
 
             <Button
               type='submit'
-              className='btn btn-primary'
               pending={loading}
               pendingLabel='Проверяем файл…'
               disabled={!file}
-              style={{ minWidth: '160px', marginTop: 'var(--space-2)' }}
             >
               Проверить файл
             </Button>
           </form>
+          <div className='row-actions import-templates'>
+            <span className='muted'>Шаблон:</span>
+            <a href={`/api/companies/${companyId}/imports/template?format=csv`} download='cashflow_template.csv'>CSV</a>
+            <a href={`/api/companies/${companyId}/imports/template?format=xlsx`} download='cashflow_template.xlsx'>XLSX</a>
+          </div>
+          <details className='plain-disclosure'>
+            <summary>Требования к файлу</summary>
+            <p>CSV в UTF-8 или XLSX с листом <code>transactions</code>.</p>
+            <p>Обязательные колонки: <code>date</code> (ГГГГ-ММ-ДД или дата Excel) и <code>amount</code> (отрицательная сумма — выплата).</p>
+            <p>Необязательные: <code>direction</code> (<code>inflow</code> / <code>outflow</code>), <code>category</code> (недостающие категории создаются при импорте), <code>purpose</code>.</p>
+          </details>
         </div>
       )}
 
       {/* STEP 2: PREVIEW */}
       {step === 'preview' && previewData && (
-        <div
-          style={{
-            backgroundColor: 'var(--color-paper-2)',
-            padding: 'var(--space-5)',
-            borderRadius: 'var(--radius-surface)',
-            border: '1px solid var(--color-rule)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              marginBottom: 'var(--space-4)',
-              flexWrap: 'wrap',
-              gap: 'var(--space-3)',
-            }}
-          >
+        <div className='form-surface'>
+          <div className='operation-heading'>
             <div>
               <h2 style={{ fontSize: '1.125rem', margin: 0 }}>
-                Шаг 2: Предпросмотр и сверка
+                Проверка операций
               </h2>
-              <span
-                style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}
-              >
-                Проверьте распознанные строки и суммы перед внесением в базу
-                данных
-              </span>
+              <span className='muted'>{file?.name}</span>
             </div>
             <button
               type='button'
               className='btn btn-secondary'
               onClick={() => {
                 setStep('upload')
+                setFile(null)
                 setPreviewData(null)
+                setError(null)
               }}
               disabled={loading}
               style={{ fontSize: '0.8125rem', padding: '6px 12px' }}
@@ -334,37 +205,7 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
             </button>
           </div>
 
-          {/* Summary metrics */}
-          <div
-            className='totals-ribbon'
-            style={{ marginBottom: 'var(--space-4)' }}
-          >
-            <div className='totals-item'>
-              <span className='totals-label'>Всего строк в файле</span>
-              <span className='totals-value'>
-                {previewData.summary.total_rows}
-              </span>
-            </div>
-            <div className='totals-item'>
-              <span className='totals-label'>Корректных строк</span>
-              <span
-                className='totals-value'
-                style={{ color: 'var(--color-inflow)' }}
-              >
-                {previewData.summary.valid_rows}
-              </span>
-            </div>
-            {previewData.summary.error_rows > 0 && (
-              <div className='totals-item'>
-                <span className='totals-label'>Строк с ошибками</span>
-                <span
-                  className='totals-value'
-                  style={{ color: 'var(--color-error)' }}
-                >
-                  {previewData.summary.error_rows}
-                </span>
-              </div>
-            )}
+          <div className='totals-ribbon journal-totals'>
             <div className='totals-item'>
               <span className='totals-label'>Поступления</span>
               <span className='totals-value amount-inflow'>
@@ -435,6 +276,9 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
           ) : (
             <div
               className='ledger-wrapper'
+              tabIndex={0}
+              role='region'
+              aria-label='Строки из файла'
               style={{
                 maxHeight: '360px',
                 overflowY: 'auto',
@@ -443,18 +287,11 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
                 border: '1px solid var(--color-rule)',
               }}
             >
-              <table className='ledger-table' style={{ fontSize: '0.8125rem' }}>
+              <table className='ledger-table import-preview-table'>
                 <thead>
                   <tr>
-                    <th style={{ width: '40px' }}>№</th>
-                    <th style={{ width: '100px' }}>Дата</th>
-                    <th style={{ width: '110px' }}>Тип</th>
-                    <th className='num-cell' style={{ width: '120px' }}>
-                      Сумма
-                    </th>
-                    <th>Категория</th>
-                    <th>Назначение</th>
-                    <th>Статус</th>
+                    <th>Операция</th>
+                    <th className='num-cell'>Сумма</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -462,6 +299,7 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
                     const isValidDirection =
                       row.direction === 'inflow' || row.direction === 'outflow'
                     const showFormatted = row.is_valid && isValidDirection
+                    const directionLabel = row.direction === 'inflow' ? 'Поступление' : 'Выплата'
 
                     return (
                       <tr
@@ -472,29 +310,15 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
                             : undefined,
                         }}
                       >
-                        <td style={{ color: 'var(--color-muted)' }}>
-                          {row.row_number}
-                        </td>
-                        <td>
-                          {row.operation_date || (
-                            <span style={{ color: 'var(--color-muted)' }}>
-                              {'\u2014'}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          {showFormatted ? (
-                            <span
-                              className={`badge ${row.direction === 'inflow' ? 'badge-inflow' : 'badge-outflow'}`}
-                            >
-                              {row.direction === 'inflow'
-                                ? 'Поступление'
-                                : 'Выплата'}
-                            </span>
-                          ) : (
-                            <span style={{ color: 'var(--color-error)' }}>
-                              {row.direction || '\u2014'}
-                            </span>
+                        <td className='journal-operation'>
+                          {row.purpose || (showFormatted ? directionLabel : '—')}
+                          <span className='muted'>
+                            {[`Строка ${row.row_number}`, row.operation_date, row.category]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                          {!row.is_valid && (
+                            <span className='form-error'>{row.errors?.join('; ') || 'Ошибка'}</span>
                           )}
                         </td>
                         <td
@@ -516,38 +340,6 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
                             </span>
                           )}
                         </td>
-                        <td>
-                          {row.category || (
-                            <span style={{ color: 'var(--color-muted)' }}>
-                              {'\u2014'}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          {row.purpose || (
-                            <span style={{ color: 'var(--color-muted)' }}>
-                              {'\u2014'}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          {row.is_valid ? (
-                            <span
-                              style={{
-                                color: 'var(--color-inflow)',
-                                fontWeight: 600,
-                              }}
-                            >
-                              ОК
-                            </span>
-                          ) : (
-                            <span style={{ color: 'var(--color-error)' }}>
-                              {row.errors && row.errors.length > 0
-                                ? row.errors.join('; ')
-                                : 'Ошибка'}
-                            </span>
-                          )}
-                        </td>
                       </tr>
                     )
                   })}
@@ -556,14 +348,7 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
             </div>
           )}
 
-          {/* Action buttons */}
-          <div
-            style={{
-              display: 'flex',
-              gap: 'var(--space-3)',
-              alignItems: 'center',
-            }}
-          >
+          <div className='row-actions'>
             <Button
               type='button'
               className='btn btn-primary'
@@ -573,13 +358,12 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
               onClick={handleCommit}
               style={{ minWidth: '180px' }}
             >
-              {`Добавить ${previewData.summary.valid_rows} операций`}
+              Добавить в журнал
             </Button>
             <span
               style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}
             >
-              Внимание: повторная загрузка того же файла создаст повторные
-              операции.
+              Готово строк: {previewData.summary.valid_rows} из {previewData.summary.total_rows}. Повторный импорт создаст дубликаты.
             </span>
           </div>
         </div>
@@ -587,15 +371,7 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
 
       {/* STEP 3: SUCCESS */}
       {step === 'success' && commitResult && (
-        <div
-          style={{
-            backgroundColor: 'var(--color-paper-2)',
-            padding: 'var(--space-6)',
-            borderRadius: 'var(--radius-surface)',
-            border: '1px solid var(--color-rule)',
-            textAlign: 'center',
-          }}
-        >
+        <div className='form-surface' role='status'>
           <h2
             style={{
               fontSize: '1.25rem',
@@ -604,7 +380,7 @@ export default function ImportFlow({ companyId }: ImportFlowProps) {
               marginBottom: 'var(--space-2)',
             }}
           >
-            Импорт успешно завершен
+            Импорт завершён
           </h2>
           <p
             style={{

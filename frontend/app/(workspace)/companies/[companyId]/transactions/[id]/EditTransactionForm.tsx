@@ -130,32 +130,15 @@ export default function EditTransactionForm({
   }
 
   return (
-    <div
-      style={{
-        backgroundColor: 'var(--color-paper-2)',
-        padding: 'var(--space-5)',
-        borderRadius: 'var(--radius-surface)',
-        border: '1px solid var(--color-rule)',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          marginBottom: 'var(--space-4)',
-        }}
-      >
+    <div className='form-surface operation-form'>
+      <div className='operation-heading'>
         <div>
           <h1
             className='page-title'
             style={{ fontSize: '1.5rem', marginBottom: 'var(--space-1)' }}
           >
-            Редактирование операции #{transaction.id}
+            Операция №{transaction.id}
           </h1>
-          <p className='page-subtitle'>
-            Изменение параметров или удаление существующей проводки
-          </p>
         </div>
 
         {!confirmDelete && (
@@ -166,7 +149,7 @@ export default function EditTransactionForm({
             onClick={() => setConfirmDelete(true)}
             disabled={loading}
           >
-            Удалить операцию
+            Удалить
           </button>
         )}
       </div>
@@ -177,8 +160,7 @@ export default function EditTransactionForm({
           style={{ marginBottom: 'var(--space-4)' }}
         >
           <p style={{ margin: '0 0 var(--space-3)' }}>
-            <strong>Подтверждение удаления:</strong> Вы уверены, что хотите
-            удалить операцию от{' '}
+            Удалить операцию от{' '}
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
               {transaction.operation_date}
             </span>{' '}
@@ -188,7 +170,7 @@ export default function EditTransactionForm({
             </strong>
             ?
           </p>
-          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+          <div className='row-actions'>
             <Button
               type='button'
               variant='danger'
@@ -201,7 +183,7 @@ export default function EditTransactionForm({
               pending={loading}
               pendingLabel='Удаление…'
             >
-              Да, удалить безвозвратно
+              Да, удалить
             </Button>
             <button
               type='button'
@@ -234,7 +216,7 @@ export default function EditTransactionForm({
         {/* Date */}
         <div className='form-group'>
           <label className='form-label' htmlFor='txDate'>
-            Дата операции *
+            Дата операции
           </label>
           <Input
             id='txDate'
@@ -249,40 +231,26 @@ export default function EditTransactionForm({
         </div>
 
         {/* Direction & Amount */}
-        <div className='form-group'>
-          <label className='form-label' htmlFor='txAmount'>
-            Сумма и направление *
-          </label>
-          <div
-            style={{
-              display: 'flex',
-              gap: 'var(--space-2)',
-              marginBottom: 'var(--space-2)',
-            }}
-          >
-            <button
-              type='button'
-              className={`btn ${direction === 'inflow' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1, minHeight: '36px', fontSize: '0.875rem' }}
-              onClick={() => handleDirectionToggle('inflow')}
-              disabled={loading}
-            >
-              + Поступление
-            </button>
-            <button
-              type='button'
-              className={`btn ${direction === 'outflow' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1, minHeight: '36px', fontSize: '0.875rem' }}
-              onClick={() => handleDirectionToggle('outflow')}
-              disabled={loading}
-            >
-              − Выплата
-            </button>
+        <fieldset className='choice-field form-group'>
+          <legend className='form-label'>Тип операции</legend>
+          <div className='row-actions'>
+            <label className='choice-option'>
+              <input type='radio' name='direction' checked={direction === 'inflow'} onChange={() => handleDirectionToggle('inflow')} disabled={loading} />
+              Поступление
+            </label>
+            <label className='choice-option'>
+              <input type='radio' name='direction' checked={direction === 'outflow'} onChange={() => handleDirectionToggle('outflow')} disabled={loading} />
+              Выплата
+            </label>
           </div>
+        </fieldset>
 
+        <div className='form-group'>
+          <label className='form-label' htmlFor='txAmount'>Сумма, ₽</label>
           <Input
             id='txAmount'
             type='text'
+            inputMode='decimal'
             required
             className='form-input'
             value={rawAmount}
@@ -320,7 +288,7 @@ export default function EditTransactionForm({
         {/* Purpose */}
         <div className='form-group'>
           <label className='form-label' htmlFor='txPurpose'>
-            Назначение платежа
+            Назначение
           </label>
           <Input
             id='txPurpose'
@@ -333,13 +301,7 @@ export default function EditTransactionForm({
           />
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            gap: 'var(--space-3)',
-            marginTop: 'var(--space-5)',
-          }}
-        >
+        <div className='row-actions'>
           <Button
             type='submit'
             className='btn btn-primary'

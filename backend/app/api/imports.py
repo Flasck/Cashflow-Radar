@@ -11,7 +11,7 @@ from app.api.dependencies import (
 )
 from app.db.connection import get_db
 from app.errors import PayloadTooLargeError
-from app.events import publish_event
+from app.events import commit_with_notification
 from app.importing import MAX_FILE_SIZE, commit_import, preview_import
 from app.models.membership import Membership
 from app.schemas.imports import (
@@ -62,13 +62,14 @@ async def commit_file_import(
         company_id=company_id,
         request=payload,
     )
-    await publish_event(
+    await commit_with_notification(
+        session,
         OperationEvent(
             type="import.completed",
             company_id=company_id,
             actor_id=_membership.user_id,
             imported_count=result.imported_count,
-        )
+        ),
     )
     return result
 

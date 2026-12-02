@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DailyAnalyticsItem, ForecastPoint } from '@/lib/types'
 import { formatNetCfRub } from '@/lib/money'
 
@@ -16,6 +16,16 @@ export default function ForecastChart({
   cutoffDate,
 }: ForecastChartProps) {
   const [showTable, setShowTable] = useState(false)
+  const [width, setWidth] = useState(0)
+  const plot = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = plot.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   // Combine points for overall bounding box calculation
   const historyNumeric = historyPoints.map(p => ({
@@ -60,10 +70,9 @@ export default function ForecastChart({
   maxVal = maxVal + range * 0.08
   const totalRange = maxVal - minVal
 
-  const width = 860
-  const height = 280
-  const paddingLeft = 70
-  const paddingRight = 30
+  const height = width < 500 ? 210 : 280
+  const paddingLeft = 58
+  const paddingRight = 22
   const paddingTop = 24
   const paddingBottom = 44
 
@@ -127,17 +136,13 @@ export default function ForecastChart({
 
   // Cutoff vertical line X coordinate
   const cutoffX = lastHistory ? lastHistory.x : paddingLeft + chartWidth / 2
+  const dateLabels = new Set([0, allPoints.length - 1])
+  if (lastHistory && cutoffX - paddingLeft >= 42 && width - paddingRight - cutoffX >= 42) {
+    dateLabels.add(historyLength - 1)
+  }
 
   return (
-    <div
-      style={{
-        marginTop: 'var(--space-4)',
-        backgroundColor: 'var(--color-paper-2)',
-        borderRadius: 'var(--radius-surface)',
-        border: '1px solid var(--color-rule)',
-        padding: 'var(--space-4)',
-      }}
-    >
+    <div className='form-surface'>
       {/* Legend & Controls */}
       <div
         style={{
@@ -173,7 +178,7 @@ export default function ForecastChart({
               }}
             />
             <span style={{ fontSize: '0.8125rem', fontWeight: 600 }}>
-              Факт (история NetCF)
+              Факт
             </span>
           </div>
 
@@ -199,26 +204,16 @@ export default function ForecastChart({
                 color: 'var(--color-accent)',
               }}
             >
-              Прогноз NetCF
+              Прогноз
             </span>
           </div>
 
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 'var(--space-1)',
-              color: 'var(--color-muted)',
-              fontSize: '0.75rem',
-            }}
-          >
-            <span>| отсечка: {cutoffDate}</span>
-          </div>
         </div>
 
         <button
           type='button'
           className='btn btn-secondary'
+          aria-expanded={showTable}
           style={{
             padding: '4px 10px',
             minHeight: '32px',
@@ -226,20 +221,16 @@ export default function ForecastChart({
           }}
           onClick={() => setShowTable(!showTable)}
         >
-          {showTable ? 'Скрыть таблицу' : 'Показать значения таблицей'}
+          {showTable ? 'Скрыть таблицу' : 'Значения по дням'}
         </button>
       </div>
 
       {/* SVG Chart */}
-      <p className='chart-scroll-hint'>
-        График можно прокрутить по горизонтали
-      </p>
-      <div style={{ width: '100%', overflowX: 'auto' }}>
-        <svg
+      <div ref={plot} style={{ minHeight: height }}>
+        {width > 0 && <svg
           viewBox={`0 0 ${width} ${height}`}
           style={{
             width: '100%',
-            minWidth: '600px',
             height: 'auto',
             display: 'block',
           }}
@@ -264,7 +255,7 @@ export default function ForecastChart({
             fill='var(--color-muted)'
             fontFamily='var(--font-body)'
           >
-            0
+            {zeroY - paddingTop >= 14 && height - paddingBottom - zeroY >= 14 ? '0' : null}
           </text>
 
           {/* Cutoff vertical separator line */}
@@ -277,15 +268,15 @@ export default function ForecastChart({
             strokeWidth='1.5'
           />
           <text
-            x={cutoffX}
+            x={paddingLeft}
             y={paddingTop - 8}
-            textAnchor='middle'
+            textAnchor='start'
             fontSize='10'
             fill='var(--color-muted)'
             fontFamily='var(--font-body)'
             fontWeight='600'
           >
-            отсечка {cutoffDate.slice(5)}
+            Чистый поток, ₽ · факт по {cutoffDate.slice(8)}.{cutoffDate.slice(5, 7)}
           </text>
 
           {/* Guide bounds */}
@@ -367,28 +358,13 @@ export default function ForecastChart({
 
           {/* X Axis dates */}
           {allPoints.map((p, idx) => {
-            const x = getX(idx)
-            const isFirstForecast = historyLength > 0 && idx === historyLength
-
-            // Omit first forecast date label if too close to cutoff date to avoid collision
-            if (isFirstForecast && x - getX(historyLength - 1) < 35) {
-              return null
-            }
-
-            const shouldLabel =
-              idx === 0 ||
-              idx === historyLength - 1 ||
-              idx === historyLength ||
-              idx === allPoints.length - 1 ||
-              (allPoints.length <= 20 && idx % 3 === 0)
-
-            if (!shouldLabel) return null
+            if (!dateLabels.has(idx)) return null
             const isForecastPoint = idx >= historyLength
 
             return (
               <text
                 key={`label-${p.date}-${idx}`}
-                x={x}
+                x={getX(idx)}
                 y={height - paddingBottom + 16}
                 textAnchor='middle'
                 fontSize='10'
@@ -398,11 +374,11 @@ export default function ForecastChart({
                 fontFamily='var(--font-body)'
                 fontWeight={isForecastPoint ? '600' : '400'}
               >
-                {p.date.slice(5)}
+                {p.date.slice(8)}.{p.date.slice(5, 7)}
               </text>
             )
           })}
-        </svg>
+        </svg>}
       </div>
 
       {/* Accessible Table */}
@@ -414,29 +390,17 @@ export default function ForecastChart({
             overflowY: 'auto',
           }}
         >
-          <table className='ledger-table' style={{ fontSize: '0.8125rem' }}>
+          <table className='ledger-table' aria-label='Прогноз по дням'>
             <thead>
               <tr>
                 <th>Дата</th>
-                <th>Тип точки</th>
-                <th className='num-cell'>Ожидаемый чистый поток (NetCF)</th>
+                <th className='num-cell'>Чистый поток, ₽</th>
               </tr>
             </thead>
             <tbody>
               {forecastPoints.map(fp => (
                 <tr key={fp.date}>
                   <td style={{ fontWeight: 600 }}>{fp.date}</td>
-                  <td>
-                    <span
-                      className='badge'
-                      style={{
-                        backgroundColor: 'var(--color-accent)',
-                        color: 'var(--color-accent-ink)',
-                      }}
-                    >
-                      Прогноз
-                    </span>
-                  </td>
                   <td
                     className='num-cell'
                     style={{ fontWeight: 600, color: 'var(--color-accent)' }}
