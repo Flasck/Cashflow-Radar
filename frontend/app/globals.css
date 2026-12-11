@@ -855,6 +855,63 @@ a:hover {
   color: var(--color-paper);
 }
 
+.company-live {
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-surface);
+  background: var(--color-paper-2);
+  font-size: 0.875rem;
+}
+.company-live-heading,
+.company-live-event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.company-live-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.company-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-warning-ink);
+}
+.company-live-status.is-connected {
+  color: var(--color-success-ink);
+}
+.company-live-status.is-unavailable {
+  color: var(--color-error);
+}
+.company-live-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.company-live-hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+}
+.company-live-event {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+}
+.company-live-event p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.company-live-event time {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Page titles */
 .page-header {
   display: flex;

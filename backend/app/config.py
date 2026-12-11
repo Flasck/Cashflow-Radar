@@ -43,6 +43,8 @@ class Settings(BaseSettings):
         ),
     )
 
+    rabbitmq_url: str = Field(default="", validation_alias="RADAR_RABBITMQ_URL")
+
     @property
     def allowed_origins(self) -> list[str]:
         raw = self.allowed_origins_raw.strip()

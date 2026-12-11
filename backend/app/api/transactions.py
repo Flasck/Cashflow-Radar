@@ -19,6 +19,7 @@ from app.crud.transactions import (
 from app.dates import get_current_moscow_date
 from app.db.connection import get_db
 from app.errors import NotFoundError, UnprocessableError
+from app.events import publish_event
 from app.models.membership import Membership
 from app.schemas.common import format_decimal
 from app.schemas.transactions import (
@@ -27,6 +28,7 @@ from app.schemas.transactions import (
     TransactionResponse,
     TransactionUpdate,
 )
+from contracts.events import OperationEvent
 
 router = APIRouter(prefix="/companies/{company_id}/transactions", tags=["transactions"])
 
@@ -130,6 +132,16 @@ async def add_transaction(
     )
     await session.commit()
 
+    await publish_event(
+        OperationEvent(
+            type="transaction.created",
+            company_id=company_id,
+            actor_id=_membership.user_id,
+            transaction_id=tx.id,
+            amount=format_decimal(tx.amount),
+            direction=tx.direction,
+        )
+    )
     return _format_tx_response(tx, cat_name)
 
 
@@ -189,6 +201,14 @@ async def edit_transaction(
         setattr(existing, field, getattr(payload, field))
     await session.commit()
 
+    await publish_event(
+        OperationEvent(
+            type="transaction.updated",
+            company_id=company_id,
+            actor_id=_membership.user_id,
+            transaction_id=existing.id,
+        )
+    )
     return _format_tx_response(existing, cat_name)
 
 
@@ -206,4 +226,12 @@ async def remove_transaction(
 
     await session.commit()
 
+    await publish_event(
+        OperationEvent(
+            type="transaction.deleted",
+            company_id=company_id,
+            actor_id=_membership.user_id,
+            transaction_id=transaction_id,
+        )
+    )
     return {"status": "ok"}
