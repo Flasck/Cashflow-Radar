@@ -144,14 +144,10 @@ export default function RegisterPage() {
         padding: 'var(--space-5)',
       }}
     >
-      <div
+      <div className='form-surface'
         style={{
           width: '100%',
           maxWidth: '420px',
-          backgroundColor: 'var(--color-paper-2)',
-          padding: 'var(--space-5)',
-          borderRadius: 'var(--radius-surface)',
-          border: '1px solid var(--color-rule)',
         }}
       >
         <div style={{ marginBottom: 'var(--space-4)' }}>
@@ -161,11 +157,7 @@ export default function RegisterPage() {
           >
             {verificationEmail ? 'Подтверждение почты' : 'Регистрация'}
           </h1>
-          <p className='page-subtitle'>
-            {verificationEmail
-              ? `Введите код из последнего письма на ${verificationEmail}. Он действует 10 минут с момента отправки. Проверьте также папку «Спам».`
-              : 'Создание аккаунта в CashFlow Radar'}
-          </p>
+          {verificationEmail && <p className='page-subtitle'>Введите код из письма на {verificationEmail}. Код действует 10 минут.</p>}
         </div>
 
         {error && (

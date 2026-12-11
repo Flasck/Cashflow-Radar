@@ -59,14 +59,10 @@ export default function LoginPage() {
         padding: 'var(--space-5)',
       }}
     >
-      <div
+      <div className='form-surface'
         style={{
           width: '100%',
           maxWidth: '420px',
-          backgroundColor: 'var(--color-paper-2)',
-          padding: 'var(--space-5)',
-          borderRadius: 'var(--radius-surface)',
-          border: '1px solid var(--color-rule)',
         }}
       >
         <div style={{ marginBottom: 'var(--space-4)' }}>
@@ -76,9 +72,6 @@ export default function LoginPage() {
           >
             CashFlow Radar
           </h1>
-          <p className='page-subtitle'>
-            Вход в систему учета и прогноза денежных потоков
-          </p>
         </div>
 
         {error && (

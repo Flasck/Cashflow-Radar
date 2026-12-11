@@ -5,113 +5,89 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: radar
-      POSTGRES_PASSWORD: ${RADAR_DB_PASSWORD:?Set RADAR_DB_PASSWORD in .env; see README.md}
+      POSTGRES_PASSWORD: ${RADAR_DB_PASSWORD}
       POSTGRES_DB: ${RADAR_DB_NAME:-cashflow_radar}
-    ports:
-      - '127.0.0.1:55432:5432'
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
-      test:
-        ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U radar -d "$${POSTGRES_DB}"']
       interval: 3s
       timeout: 3s
       retries: 20
-
-  migrate:
-    image: cashflow-radar-api:local
-    environment:
-      RADAR_DATABASE_URL: postgresql+asyncpg://radar:${RADAR_DB_PASSWORD:?Set RADAR_DB_PASSWORD in .env; see README.md}@postgres:5432/${RADAR_DB_NAME:-cashflow_radar}
-      RADAR_JWT_SECRET: ${RADAR_JWT_SECRET:?Set RADAR_JWT_SECRET in .env; see README.md}
-    command: ['sh', '-c', 'python -m alembic -c backend/alembic.ini upgrade head && python -m app.db.seed_demo']
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  api:
-    image: cashflow-radar-api:local
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    environment:
-      RADAR_DATABASE_URL: postgresql+asyncpg://radar:${RADAR_DB_PASSWORD:?Set RADAR_DB_PASSWORD in .env; see README.md}@postgres:5432/${RADAR_DB_NAME:-cashflow_radar}
-      RADAR_JWT_SECRET: ${RADAR_JWT_SECRET:?Set RADAR_JWT_SECRET in .env; see README.md}
-      RADAR_ALLOWED_ORIGINS: http://localhost:3000
-      FORECAST_GRPC_TARGET: forecast:50051
-      RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD:?Set RADAR_DB_PASSWORD in .env; see README.md}@rabbitmq:5672/
-      RADAR_SMTP_HOST: ${RADAR_SMTP_HOST:-smtp.mail.ru}
-      RADAR_SMTP_PORT: ${RADAR_SMTP_PORT:-465}
-      RADAR_SMTP_USER: ${RADAR_SMTP_USER:-}
-      RADAR_SMTP_PASSWORD: ${RADAR_SMTP_PASSWORD:-}
-    ports:
-      - '127.0.0.1:8000:8000'
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      forecast:
-        condition: service_started
-      rabbitmq:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'python',
-          '-c',
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)",
-        ]
-      interval: 1m
-      timeout: 3s
-      retries: 20
-
-  forecast:
-    image: cashflow-radar-forecast:local
-    build:
-      context: .
-      dockerfile: forecast_service/Dockerfile
 
   rabbitmq:
     image: rabbitmq:4.2-alpine
     environment:
       RABBITMQ_DEFAULT_USER: radar
-      RABBITMQ_DEFAULT_PASS: ${RADAR_DB_PASSWORD:?Set RADAR_DB_PASSWORD in .env; see README.md}
+      RABBITMQ_DEFAULT_PASS: ${RADAR_DB_PASSWORD}
     volumes:
       - messages:/var/lib/rabbitmq
     healthcheck:
-      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_listener', '5672']
       interval: 5s
       timeout: 5s
       retries: 20
 
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command:
+      - sh
+      - -c
+      - >-
+        python -m alembic -c backend/alembic.ini upgrade head &&
+        python -m app.db.seed_demo &&
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      RADAR_DATABASE_URL: postgresql+asyncpg://radar:${RADAR_DB_PASSWORD}@postgres:5432/${RADAR_DB_NAME:-cashflow_radar}
+      RADAR_JWT_SECRET: ${RADAR_JWT_SECRET}
+      FORECAST_GRPC_TARGET: forecast:50051
+      RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD}@rabbitmq:5672/
+      RADAR_SMTP_HOST: ${RADAR_SMTP_HOST:-smtp.mail.ru}
+      RADAR_SMTP_PORT: ${RADAR_SMTP_PORT:-465}
+      RADAR_SMTP_USER:
+      RADAR_SMTP_PASSWORD:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      forecast:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'python', '-c', "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  forecast:
+    build:
+      context: .
+      dockerfile: forecast_service/Dockerfile
+
   notifications:
-    image: cashflow-radar-notifications:local
     build:
       context: .
       dockerfile: notification_service/Dockerfile
     environment:
       RADAR_API_URL: http://api:8000
-      RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD:?Set RADAR_DB_PASSWORD in .env; see README.md}@rabbitmq:5672/
-      RADAR_ALLOWED_ORIGINS: http://localhost:3000
+      RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD}@rabbitmq:5672/
     ports:
       - '127.0.0.1:8001:8001'
     depends_on:
       api:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
     healthcheck:
-      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      test: ['CMD', 'python', '-c', "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health', timeout=2)"]
       interval: 10s
       timeout: 3s
       retries: 10
 
   frontend:
-    image: cashflow-radar-frontend:local
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    environment:
-      RADAR_API_URL: http://api:8000
     ports:
       - '127.0.0.1:3000:3000'
     depends_on:

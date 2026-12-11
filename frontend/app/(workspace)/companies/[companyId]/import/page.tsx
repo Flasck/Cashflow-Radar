@@ -19,7 +19,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
   }
 
   return (
-    <main className='app-container' style={{ paddingTop: 'var(--space-4)' }}>
+    <main className='app-container'>
       <ImportFlow companyId={Number(companyId)} />
     </main>
   )

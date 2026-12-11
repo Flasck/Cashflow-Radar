@@ -3,8 +3,12 @@ import logging
 
 import aio_pika
 from aio_pika.exceptions import AMQPException
+from sqlalchemy import DateTime, insert, literal, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.models.membership import Membership
+from app.models.notification import Notification
 from contracts.events import QUEUE_NAME, OperationEvent
 
 logger = logging.getLogger("uvicorn.error")
@@ -13,10 +17,38 @@ _channel = None
 _lock = asyncio.Lock()
 
 
+async def commit_with_notification(
+    session: AsyncSession, event: OperationEvent
+) -> None:
+    recipients = (
+        select(
+            Membership.user_id,
+            Membership.company_id,
+            literal(event.id),
+            literal(event.notification_text()),
+            literal(event.occurred_at, DateTime(timezone=True)),
+        )
+        .where(
+            Membership.company_id == event.company_id,
+            Membership.user_id != event.actor_id,
+        )
+        .with_for_update(read=True, key_share=True)
+    )
+    added = await session.scalars(
+        insert(Notification)
+        .from_select(
+            ["user_id", "company_id", "event_id", "message", "occurred_at"], recipients
+        )
+        .returning(Notification.user_id)
+    )
+    event.recipient_ids = list(added)
+    await session.commit()
+    await publish_event(event)
+
+
 async def publish_event(event: OperationEvent) -> None:
     global _connection, _channel
 
-    # RADAR_RABBITMQ_URL: amqp://radar:${RADAR_DB_PASSWORD}@rabbitmq:5672/
     url = get_settings().rabbitmq_url
     if not url:
         return

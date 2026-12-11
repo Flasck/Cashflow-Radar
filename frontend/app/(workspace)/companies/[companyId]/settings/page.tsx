@@ -41,7 +41,7 @@ export default async function SettingsPage({ params }: SettingsPageProps) {
   }
 
   return (
-    <main className='app-container' style={{ paddingTop: 'var(--space-4)' }}>
+    <main className='app-container'>
       <SettingsTabs
         company={company}
         categories={categories}

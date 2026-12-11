@@ -341,14 +341,10 @@ export default function SettingsTabs({
   }
 
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+    <div>
       <div className='page-header'>
         <div>
           <h1 className='page-title'>Настройки компании</h1>
-          <p className='page-subtitle'>
-            Управление справочником статей, участниками и параметрами
-            организации
-          </p>
         </div>
       </div>
 
@@ -358,49 +354,26 @@ export default function SettingsTabs({
           <Spinner /> Обновляем данные компании…
         </p>
       )}
-      <div
-        style={{
-          display: 'flex',
-          gap: 'var(--space-2)',
-          flexWrap: 'wrap',
-          borderBottom: '1px solid var(--color-rule)',
-          marginBottom: 'var(--space-5)',
-        }}
-      >
+      <div className='section-tabs company-settings-tabs' role='group' aria-label='Настройки компании'>
         <button
           type='button'
-          className={`btn ${activeTab === 'categories' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            borderBottom: 'none',
-          }}
+          aria-pressed={activeTab === 'categories'}
           onClick={() => setActiveTab('categories')}
         >
-          Категории ({categories.length})
+          Категории
         </button>
 
         <button
           type='button'
-          className={`btn ${activeTab === 'members' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            borderBottom: 'none',
-          }}
+          aria-pressed={activeTab === 'members'}
           onClick={() => setActiveTab('members')}
         >
-          Участники ({members.length})
+          Участники
         </button>
 
         <button
           type='button'
-          className={`btn ${activeTab === 'company' ? 'btn-primary' : 'btn-secondary'}`}
-          style={{
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            borderBottom: 'none',
-          }}
+          aria-pressed={activeTab === 'company'}
           onClick={() => setActiveTab('company')}
         >
           Компания
@@ -408,33 +381,25 @@ export default function SettingsTabs({
         {isOwner && (
           <button
             type='button'
-            className={`btn ${activeTab === 'invitations' ? 'btn-primary' : 'btn-secondary'}`}
+            aria-pressed={activeTab === 'invitations'}
             onClick={() => setActiveTab('invitations')}
           >
-            Приглашения ({invitations.length})
+            Приглашения
           </button>
         )}
       </div>
 
       {/* TAB 1: CATEGORIES */}
       {activeTab === 'categories' && (
-        <div
-          style={{
-            backgroundColor: 'var(--color-paper-2)',
-            padding: 'var(--space-5)',
-            borderRadius: 'var(--radius-surface)',
-            border: '1px solid var(--color-rule)',
-          }}
-        >
+        <div className='form-surface'>
           <div style={{ marginBottom: 'var(--space-4)' }}>
             <h2 style={{ fontSize: '1.125rem', margin: 0 }}>
-              Справочник категорий операций
+              Категории операций
             </h2>
             <span
               style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}
             >
-              Категории используются для классификации и сводок. Удаление
-              возможно только для категорий без операций.
+              Удалить можно только категорию без операций.
             </span>
           </div>
 
@@ -449,18 +414,14 @@ export default function SettingsTabs({
           {canEditCategories && (
             <form
               onSubmit={handleAddCategory}
-              style={{
-                display: 'flex',
-                gap: 'var(--space-2)',
-                marginBottom: 'var(--space-4)',
-                maxWidth: '520px',
-              }}
+              className='category-form form-toolbar'
             >
               <Input
                 type='text'
                 required
                 maxLength={100}
-                placeholder='Новая категория (например, Маркетинг)'
+                aria-label='Название новой категории'
+                placeholder='Название категории'
                 className='form-input'
                 value={newCatName}
                 onChange={e => setNewCatName(e.target.value)}
@@ -473,7 +434,7 @@ export default function SettingsTabs({
                 pending={catLoading}
                 pendingLabel='Добавление…'
               >
-                + Добавить
+                Добавить
               </Button>
             </form>
           )}
@@ -491,7 +452,7 @@ export default function SettingsTabs({
                 border: '1px solid var(--color-rule)',
               }}
             >
-              <table className='ledger-table'>
+              <table className='ledger-table settings-table' aria-label='Категории операций'>
                 <thead>
                   <tr>
                     <th>Название категории</th>
@@ -507,12 +468,11 @@ export default function SettingsTabs({
                     <tr key={c.id}>
                       <td>
                         {editingCatId === c.id ? (
-                          <div
-                            style={{ display: 'flex', gap: 'var(--space-2)' }}
-                          >
+                          <div className='row-actions'>
                             <Input
                               type='text'
                               required
+                              aria-label='Название категории'
                               className='form-input'
                               style={{ minHeight: '32px', padding: '4px 8px' }}
                               value={editingCatName}
@@ -528,7 +488,7 @@ export default function SettingsTabs({
                               }}
                               onClick={() => handleUpdateCategory(c.id)}
                             >
-                              ОК
+                              Сохранить
                             </button>
                             <button
                               type='button'
@@ -550,12 +510,7 @@ export default function SettingsTabs({
                       {canEditCategories && (
                         <td style={{ textAlign: 'right' }}>
                           {editingCatId !== c.id && (
-                            <div
-                              style={{
-                                display: 'inline-flex',
-                                gap: 'var(--space-2)',
-                              }}
-                            >
+                            <div className='row-actions'>
                               <button
                                 type='button'
                                 className='btn btn-secondary'
@@ -609,14 +564,7 @@ export default function SettingsTabs({
         >
           {/* Members List */}
           {activeTab === 'members' && (
-            <div
-              style={{
-                backgroundColor: 'var(--color-paper-2)',
-                padding: 'var(--space-5)',
-                borderRadius: 'var(--radius-surface)',
-                border: '1px solid var(--color-rule)',
-              }}
-            >
+            <div className='form-surface'>
               <h2
                 style={{
                   fontSize: '1.125rem',
@@ -624,7 +572,7 @@ export default function SettingsTabs({
                   marginBottom: 'var(--space-3)',
                 }}
               >
-                Текущие участники ({members.length})
+                Участники
               </h2>
 
               {memberError && (
@@ -645,7 +593,7 @@ export default function SettingsTabs({
                   border: '1px solid var(--color-rule)',
                 }}
               >
-                <table className='ledger-table'>
+                <table className='ledger-table settings-table' aria-label='Участники компании'>
                   <thead>
                     <tr>
                       <th>Имя</th>
@@ -672,13 +620,8 @@ export default function SettingsTabs({
                           </td>
                           {isOwner && (
                             <td style={{ textAlign: 'right' }}>
-                              {!isMemberOwner ? (
-                                <div
-                                  style={{
-                                    display: 'inline-flex',
-                                    gap: 'var(--space-2)',
-                                  }}
-                                >
+                              {!isMemberOwner && (
+                                <div className='row-actions'>
                                   <Select
                                     aria-label={`Роль участника ${m.full_name || m.email || m.user_id}`}
                                     disabled={memberBusy !== null || refreshing}
@@ -717,15 +660,6 @@ export default function SettingsTabs({
                                     Исключить
                                   </Button>
                                 </div>
-                              ) : (
-                                <span
-                                  style={{
-                                    fontSize: '0.75rem',
-                                    color: 'var(--color-muted)',
-                                  }}
-                                >
-                                  Владелец
-                                </span>
                               )}
                             </td>
                           )}
@@ -753,15 +687,8 @@ export default function SettingsTabs({
           )}
 
           {/* Create Invitation (Owner Only) */}
-          {isOwner && (
-            <div
-              style={{
-                backgroundColor: 'var(--color-paper-2)',
-                padding: 'var(--space-5)',
-                borderRadius: 'var(--radius-surface)',
-                border: '1px solid var(--color-rule)',
-              }}
-            >
+          {isOwner && activeTab === 'invitations' && (
+            <div className='form-surface'>
               <h2
                 style={{
                   fontSize: '1.125rem',
@@ -895,7 +822,8 @@ export default function SettingsTabs({
                     }}
                   >
                     <table
-                      className='ledger-table'
+                      className='ledger-table settings-table'
+                      aria-label='История приглашений'
                       style={{ fontSize: '0.8125rem' }}
                     >
                       <thead>
@@ -923,12 +851,7 @@ export default function SettingsTabs({
                             <td style={{ textAlign: 'right' }}>
                               {(inv.status === 'pending' ||
                                 inv.status === 'expired') && (
-                                <div
-                                  style={{
-                                    display: 'inline-flex',
-                                    gap: 'var(--space-2)',
-                                  }}
-                                >
+                                <div className='row-actions'>
                                   <button
                                     type='button'
                                     className='btn btn-secondary'
@@ -967,15 +890,7 @@ export default function SettingsTabs({
 
       {/* TAB 3: COMPANY PARAMETERS */}
       {activeTab === 'company' && (
-        <div
-          style={{
-            backgroundColor: 'var(--color-paper-2)',
-            padding: 'var(--space-5)',
-            borderRadius: 'var(--radius-surface)',
-            border: '1px solid var(--color-rule)',
-            maxWidth: '560px',
-          }}
-        >
+        <div className='form-surface'>
           <h2
             style={{
               fontSize: '1.125rem',

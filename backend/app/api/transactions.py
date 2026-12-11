@@ -19,7 +19,7 @@ from app.crud.transactions import (
 from app.dates import get_current_moscow_date
 from app.db.connection import get_db
 from app.errors import NotFoundError, UnprocessableError
-from app.events import publish_event
+from app.events import commit_with_notification
 from app.models.membership import Membership
 from app.schemas.common import format_decimal
 from app.schemas.transactions import (
@@ -130,9 +130,8 @@ async def add_transaction(
         category_id=payload.category_id,
         purpose=payload.purpose,
     )
-    await session.commit()
-
-    await publish_event(
+    await commit_with_notification(
+        session,
         OperationEvent(
             type="transaction.created",
             company_id=company_id,
@@ -140,7 +139,7 @@ async def add_transaction(
             transaction_id=tx.id,
             amount=format_decimal(tx.amount),
             direction=tx.direction,
-        )
+        ),
     )
     return _format_tx_response(tx, cat_name)
 
@@ -199,15 +198,14 @@ async def edit_transaction(
 
     for field in payload.model_fields_set:
         setattr(existing, field, getattr(payload, field))
-    await session.commit()
-
-    await publish_event(
+    await commit_with_notification(
+        session,
         OperationEvent(
             type="transaction.updated",
             company_id=company_id,
             actor_id=_membership.user_id,
             transaction_id=existing.id,
-        )
+        ),
     )
     return _format_tx_response(existing, cat_name)
 
@@ -224,14 +222,13 @@ async def remove_transaction(
     if not deleted:
         raise NotFoundError(message="Операция не найдена", code="TRANSACTION_NOT_FOUND")
 
-    await session.commit()
-
-    await publish_event(
+    await commit_with_notification(
+        session,
         OperationEvent(
             type="transaction.deleted",
             company_id=company_id,
             actor_id=_membership.user_id,
             transaction_id=transaction_id,
-        )
+        ),
     )
     return {"status": "ok"}

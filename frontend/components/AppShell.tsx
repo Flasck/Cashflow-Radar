@@ -7,6 +7,8 @@ import type { Company, User } from '@/lib/types'
 import { roleLabels } from '@/lib/labels'
 import LogoutButton from './LogoutButton'
 import Modal from './Modal'
+import NotificationBell, { UnreadCount } from './NotificationBell'
+import { useNotifications } from './NotificationProvider'
 import PendingLink from './ui/PendingLink'
 import Spinner from './ui/Spinner'
 
@@ -54,6 +56,7 @@ function Navigation({
 }: NavigationProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const { list } = useNotifications()
   const companyId = currentCompany?.id
   const [expandedId, setExpandedId] = useOptimistic(companyId)
   const [navigating, startNavigation] = useTransition()
@@ -99,7 +102,7 @@ function Navigation({
       </Link>
       <div className='sidebar-companies'>
         <div className='sidebar-section-heading'>
-          Ваши компании <span>{companies.length}</span>
+          Компании
         </div>
         {companies.length === 0 && (
           <p className='sidebar-empty'>
@@ -136,16 +139,11 @@ function Navigation({
                   aria-expanded={expanded}
                   aria-controls={sectionsId}
                 >
-                  <span className='company-monogram' aria-hidden='true'>
-                    {company.name.slice(0, 1).toLocaleUpperCase('ru')}
-                  </span>
                   <span className='company-entry-copy'>
                     <strong title={company.name}>{company.name}</strong>
-                    <span>
-                      {roleLabels[company.role]}
-                      {selected ? ' · Рабочая' : ''}
-                    </span>
+                    <span>{roleLabels[company.role]}</span>
                   </span>
+                  <UnreadCount count={list.unread_by_company[company.id] ?? 0} />
                   {navigating && expanded ? (
                     <Spinner />
                   ) : (
@@ -207,7 +205,7 @@ function Navigation({
           aria-current={pathname === '/companies' ? 'page' : undefined}
         >
           <Icon name='companies' />
-          Все компании
+          Список компаний
         </PendingLink>
         <PendingLink
           href='/invitations'
@@ -234,14 +232,10 @@ function Navigation({
           className={`profile-link ${pathname === '/account' ? 'active' : ''}`}
           aria-current={pathname === '/account' ? 'page' : undefined}
         >
-          <span className='avatar' aria-hidden='true'>
-            {user.full_name.slice(0, 1).toLocaleUpperCase('ru')}
-          </span>
+          <Icon name='account' />
           <span className='profile-copy'>
             <strong title={user.full_name}>{user.full_name}</strong>
-            <span>Настройки аккаунта</span>
           </span>
-          <Icon name='settings' />
         </PendingLink>
         <LogoutButton />
       </div>
@@ -267,26 +261,6 @@ export default function AppShell({
       <aside className='sidebar'>
         <Navigation {...navigation} />
       </aside>
-      <header className='mobile-header'>
-        <Link className='app-brand' href='/companies'>
-          CashFlow Radar
-        </Link>
-        <button
-          className='btn btn-secondary'
-          type='button'
-          aria-haspopup='dialog'
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(true)}
-        >
-          Меню
-          {navigation.pendingCount > 0 ? ` (${navigation.pendingCount})` : ''}
-        </button>
-        {navigation.currentCompany && (
-          <span className='mobile-company'>
-            {navigation.currentCompany.name}
-          </span>
-        )}
-      </header>
       {menuOpen && (
         <Modal title='Навигация' onClose={() => setMenuOpen(false)}>
           <div className='mobile-navigation'>
@@ -294,8 +268,31 @@ export default function AppShell({
           </div>
         </Modal>
       )}
-      <div className='workspace' id='workspace' tabIndex={-1}>
-        {children}
+      <div className='workspace'>
+        <header className='workspace-header app-container'>
+          <Link className='app-brand mobile-brand' href='/companies'>
+            CashFlow Radar
+          </Link>
+          <div className='workspace-actions'>
+            <NotificationBell />
+            <button
+              className='btn btn-secondary mobile-menu'
+              type='button'
+              aria-haspopup='dialog'
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              Меню
+              {navigation.pendingCount > 0 ? ` (${navigation.pendingCount})` : ''}
+            </button>
+          </div>
+          {navigation.currentCompany && (
+            <span className='mobile-company'>
+              {navigation.currentCompany.name}
+            </span>
+          )}
+        </header>
+        <div id='workspace' tabIndex={-1}>{children}</div>
       </div>
     </div>
   )

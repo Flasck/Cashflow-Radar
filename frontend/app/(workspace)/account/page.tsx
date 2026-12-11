@@ -11,13 +11,7 @@ export default async function AccountPage() {
     <AppFrame>
       <main className='app-container account-page'>
         <div className='page-header'>
-          <div>
-            <h1 className='page-title'>Настройки аккаунта</h1>
-            <p className='page-subtitle'>
-              Личные данные и безопасность. Эти настройки общие для всех
-              компаний.
-            </p>
-          </div>
+          <h1 className='page-title'>Аккаунт</h1>
         </div>
         <AccountSettings user={user} />
       </main>
