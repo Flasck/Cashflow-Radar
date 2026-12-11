@@ -1,31 +1,22 @@
-import type { Metadata } from "next";
-import { Comfortaa } from "next/font/google";
-
-import { Header } from "@/widgets/header/ui/header";
-import "./globals.css";
-
-const comfortaa = Comfortaa({
-  subsets: ["cyrillic", "latin"],
-  variable: "--font-comfortaa",
-  display: "swap",
-});
+import type { Metadata } from 'next'
+import ToastProvider from '@/components/ui/ToastProvider'
+import './globals.css'
 
 export const metadata: Metadata = {
-  title: "CashFlow Radar",
-  description: "Корпоративная ликвидность без слепых зон",
-};
+  title: 'CashFlow Radar',
+  description: 'Корпоративный учет денежных потоков и прогнозирование NetCF',
+}
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: {
+  children: React.ReactNode
+}) {
   return (
-    <html lang="ru">
-      <body className={comfortaa.variable}>
-        <Header />
-        {children}
+    <html lang='ru'>
+      <body>
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
-  );
+  )
 }

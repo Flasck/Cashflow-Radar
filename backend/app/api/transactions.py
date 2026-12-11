@@ -1,128 +1,209 @@
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import CurrentUserDependency, get_current_user, get_session
-from app.crud.transactions import (
-    add_split as add_transaction_split,
-    check_splits_total,
-    create_transaction as create_transaction_record,
-    delete_transaction as delete_transaction_record,
-    get_transaction_with_splits,
-    list_transactions_with_splits,
-    update_transaction_purpose,
+from app.api.dependencies import (
+    require_csrf,
+    require_role,
 )
+from app.crud.categories import get_category
+from app.crud.transactions import (
+    create_transaction,
+    delete_transaction,
+    get_transaction,
+    get_transaction_with_category,
+    list_transactions,
+)
+from app.dates import get_current_moscow_date
+from app.db.connection import get_db
+from app.errors import NotFoundError, UnprocessableError
+from app.models.membership import Membership
+from app.schemas.common import format_decimal
 from app.schemas.transactions import (
     TransactionCreate,
+    TransactionListResponse,
     TransactionResponse,
     TransactionUpdate,
 )
 
-
-router = APIRouter(
-    prefix="/transactions",
-    tags=["transactions"],
-    dependencies=[Depends(get_current_user)],
-)
-SessionDependency = Annotated[AsyncSession, Depends(get_session)]
+router = APIRouter(prefix="/companies/{company_id}/transactions", tags=["transactions"])
 
 
-@router.get("", response_model=list[TransactionResponse])
-async def list_transactions(session: SessionDependency):
-    return await list_transactions_with_splits(session)
+def _format_tx_response(tx, cat_name: str | None = None) -> TransactionResponse:
+    return TransactionResponse(
+        id=tx.id,
+        company_id=tx.company_id,
+        operation_date=tx.operation_date.isoformat(),
+        amount=format_decimal(tx.amount),
+        direction=tx.direction,
+        category_id=tx.category_id,
+        category_name=cat_name,
+        purpose=tx.purpose,
+    )
+
+
+@router.get("", response_model=TransactionListResponse)
+async def get_transactions(
+    company_id: int,
+    _membership: Annotated[
+        Membership, Depends(require_role("owner", "treasurer", "viewer"))
+    ],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    date_from: date | None = None,
+    date_to: date | None = None,
+    direction: Literal["inflow", "outflow"] | None = None,
+    category_id: int | None = None,
+    uncategorized: bool = False,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> TransactionListResponse:
+    if category_id is not None and uncategorized:
+        raise UnprocessableError(
+            message="Параметры category_id и uncategorized не могут использоваться одновременно",
+            code="INVALID_FILTER",
+        )
+
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise UnprocessableError(
+            message="Параметр date_from не может быть позже date_to",
+            code="INVALID_DATE_RANGE",
+        )
+
+    items, total = await list_transactions(
+        session=session,
+        company_id=company_id,
+        date_from=date_from,
+        date_to=date_to,
+        direction=direction,
+        category_id=category_id,
+        uncategorized=uncategorized,
+        page=page,
+        page_size=page_size,
+    )
+
+    result_items = [_format_tx_response(tx, cat_name) for tx, cat_name in items]
+    return TransactionListResponse(
+        items=result_items,
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.post(
-    "",
-    response_model=TransactionResponse,
-    status_code=status.HTTP_201_CREATED,
+    "", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED
 )
-async def create_transaction(
-    data: TransactionCreate,
-    session: SessionDependency,
-    current_user: CurrentUserDependency,
-):
-    try:
-        transaction = await create_transaction_record(
-            session,
-            operation_date=data.operation_date,
-            amount=data.amount,
-            direction=data.direction,
-            purpose=data.purpose,
+async def add_transaction(
+    company_id: int,
+    payload: TransactionCreate,
+    _membership: Annotated[Membership, Depends(require_role("owner", "treasurer"))],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _csrf: Annotated[None, Depends(require_csrf)],
+) -> TransactionResponse:
+    today_msk = get_current_moscow_date()
+    if payload.operation_date > today_msk:
+        raise UnprocessableError(
+            message=f"Дата операции не может быть в будущем (текущая дата: {today_msk.isoformat()})",
+            code="FUTURE_DATE_NOT_ALLOWED",
         )
-        for split in data.splits:
-            await add_transaction_split(
-                session,
-                transaction_id=transaction.id,
-                category_id=split.category_id,
-                allocated_amount=split.allocated_amount,
-            )
-        await check_splits_total(session, transaction.id)
-        await session.commit()
-    except ValueError as exc:
-        await session.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
-    except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Transaction or split conflicts with existing data",
-        ) from exc
 
-    return await get_transaction_with_splits(session, transaction.id)
+    cat_name = None
+    if payload.category_id is not None:
+        cat = await get_category(session, company_id, payload.category_id)
+        if cat is None:
+            raise UnprocessableError(
+                message="Указанная категория не найдена в данной компании",
+                code="CATEGORY_NOT_FOUND",
+            )
+        cat_name = cat.name
+
+    tx = await create_transaction(
+        session=session,
+        company_id=company_id,
+        operation_date=payload.operation_date,
+        amount=payload.amount,
+        direction=payload.direction,
+        category_id=payload.category_id,
+        purpose=payload.purpose,
+    )
+    await session.commit()
+
+    return _format_tx_response(tx, cat_name)
 
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-async def get_transaction(
+async def get_transaction_details(
+    company_id: int,
     transaction_id: int,
-    session: SessionDependency,
-):
-    transaction = await get_transaction_with_splits(session, transaction_id)
-    if transaction is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found",
-        )
-    return transaction
+    _membership: Annotated[
+        Membership, Depends(require_role("owner", "treasurer", "viewer"))
+    ],
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> TransactionResponse:
+    row = await get_transaction_with_category(session, company_id, transaction_id)
+    if row is None:
+        raise NotFoundError(message="Операция не найдена", code="TRANSACTION_NOT_FOUND")
+
+    tx, cat_name = row
+    return _format_tx_response(tx, cat_name)
 
 
 @router.patch("/{transaction_id}", response_model=TransactionResponse)
-async def update_transaction(
+async def edit_transaction(
+    company_id: int,
     transaction_id: int,
-    data: TransactionUpdate,
-    session: SessionDependency,
-):
-    transaction = await update_transaction_purpose(
-        session,
-        transaction_id=transaction_id,
-        purpose=data.purpose,
+    payload: TransactionUpdate,
+    _membership: Annotated[Membership, Depends(require_role("owner", "treasurer"))],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _csrf: Annotated[None, Depends(require_csrf)],
+) -> TransactionResponse:
+    existing = await get_transaction(session, company_id, transaction_id)
+    if existing is None:
+        raise NotFoundError(message="Операция не найдена", code="TRANSACTION_NOT_FOUND")
+
+    today_msk = get_current_moscow_date()
+    if payload.operation_date is not None and payload.operation_date > today_msk:
+        raise UnprocessableError(
+            message=f"Дата операции не может быть в будущем (текущая дата: {today_msk.isoformat()})",
+            code="FUTURE_DATE_NOT_ALLOWED",
+        )
+
+    category_id = (
+        payload.category_id
+        if "category_id" in payload.model_fields_set
+        else existing.category_id
     )
-    if transaction is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found",
-        )
+    cat_name = None
+    if category_id is not None:
+        category = await get_category(session, company_id, category_id)
+        if category is None:
+            raise UnprocessableError(
+                message="Указанная категория не найдена в данной компании",
+                code="CATEGORY_NOT_FOUND",
+            )
+        cat_name = category.name
 
+    for field in payload.model_fields_set:
+        setattr(existing, field, getattr(payload, field))
     await session.commit()
-    return await get_transaction_with_splits(session, transaction_id)
+
+    return _format_tx_response(existing, cat_name)
 
 
-@router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_transaction(
+@router.delete("/{transaction_id}")
+async def remove_transaction(
+    company_id: int,
     transaction_id: int,
-    session: SessionDependency,
-) -> Response:
-    deleted = await delete_transaction_record(session, transaction_id)
+    _membership: Annotated[Membership, Depends(require_role("owner", "treasurer"))],
+    session: Annotated[AsyncSession, Depends(get_db)],
+    _csrf: Annotated[None, Depends(require_csrf)],
+) -> dict[str, str]:
+    deleted = await delete_transaction(session, company_id, transaction_id)
     if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found",
-        )
+        raise NotFoundError(message="Операция не найдена", code="TRANSACTION_NOT_FOUND")
 
     await session.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return {"status": "ok"}
